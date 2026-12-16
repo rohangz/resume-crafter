@@ -1,6 +1,9 @@
 # Vector index (rebuild from profile/ with `resume-crafter-ingest`)
 .index/
 
+# Pipeline feed log (personal career data fed via add_experience)
+data/
+
 # Personal career data: never commit real profiles. Only the example is tracked,
 # so the connector stays reusable and no one's data ships with it.
 profile/*

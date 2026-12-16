@@ -13,7 +13,7 @@ from functools import lru_cache
 
 from mcp.server.mcpserver import MCPServer  # mcp 2.x (formerly FastMCP)
 
-from . import config
+from . import config, pipeline
 from .chunking import load_profile
 from .embeddings import get_embedder
 from .store import VectorStore
@@ -139,45 +139,58 @@ def match_jd(job_description: str, k: int = 10) -> str:
 
 
 @mcp.tool()
-def build_resume(job_title: str, job_description: str, k: int = 12) -> str:
-    """Entry point for tailoring a resume to one job.
+def add_experience(text: str, source_label: str = "chat") -> str:
+    """Feed career data (experience, a summary, or skills) into the vector DB.
 
-    Give the target JOB TITLE and the full JOB DESCRIPTION. This returns the
-    user's most relevant REAL experience (grounded facts, grouped by role) plus
-    step-by-step instructions for YOU, the desktop agent, to turn it into a
-    tailored resume in Enhancv and download the PDF to the system.
-
-    This server only retrieves facts (it is a vector DB of the user's career).
-    It does NOT write prose, call Enhancv, or create files -- you do that, using
-    your Enhancv connection and the `enhancv-resume-tailoring` skill.
+    Paste experience/summary/skills text and it is chunked, embedded and stored,
+    so future build_resume calls can draw on it. Use markdown headings to label
+    what it is, so it is tagged to the right resume section, e.g.:
+      '# Skills' , '# Professional summary' , or
+      '# Acme Corp - Senior Engineer (2020-2023)' for a role (then bullets).
+    Re-feeding the same line updates it rather than duplicating.
     """
-    # Weight the title alongside the JD so a title-relevant bullet ranks well.
+    result = pipeline.add_experience(text, source_label, store=_store())
+    return (
+        f"Stored {result['added']} chunk(s) from {source_label!r}. "
+        f"Vector DB now holds {result.get('total_chunks', '?')} chunks."
+    )
+
+
+@mcp.tool()
+def build_resume(job_title: str, job_description: str, k: int = 12) -> str:
+    """Given a JOB TITLE + JOB DESCRIPTION, return the user's SUMMARY, SKILLS and
+    most relevant EXPERIENCE (all grounded in the vector DB) so the calling model
+    can assemble a tailored resume.
+
+    This server only retrieves the user's real, stored facts -- it writes no prose
+    and invents nothing. The calling model composes the resume from the three
+    sections below, using ONLY these facts, and flags anything the JD needs that
+    is missing as a GAP.
+    """
+    store = _store()
     query = f"{job_title}\n\n{job_description}"
-    hits = _store().search(query, k=k)
-    facts = _fmt_grouped(hits)
+    exp_hits = store.search(query, k=k, where={"section": {"$in": ["experience", "projects"]}})
+    summary_chunks = store.get_by_section("summary")
+    skills_chunks = store.get_by_section("skills")
+
+    summary_txt = "\n".join(c["raw"] for c in summary_chunks) or "(no summary stored)"
+    skills_txt = "\n".join(f"- {c['raw']}" for c in skills_chunks) or "(no skills stored)"
+    experience_txt = _fmt_grouped(exp_hits)
 
     return (
         f"{_GROUNDING_RULE}\n\n"
         f"TARGET ROLE: {job_title}\n\n"
-        f"RELEVANT REAL EXPERIENCE (the only facts you may use):\n{facts}\n\n"
-        "INSTRUCTIONS FOR YOU (the agent):\n"
-        "1. Load and follow the `enhancv-resume-tailoring` skill.\n"
-        "2. Header: if name, title, email, phone, location, or LinkedIn are\n"
-        "   missing, have the user fill `personal-details-template.md`. Set the\n"
-        f"   header title to match the target role: {job_title!r}.\n"
-        "3. Write experience bullets ONLY from the facts above -- rephrase for\n"
-        "   the JD but keep every number, tool, employer and scope. Never add a\n"
-        "   claim that is not in the facts.\n"
-        "4. Put real tools/technologies in the Skills section, most relevant first.\n"
-        "5. For any JD requirement NOT supported by the facts above, list it as a\n"
-        "   GAP and ask the user before adding anything -- do not invent it.\n"
-        "6. Build it in Enhancv (duplicate a base resume or create_resume), apply\n"
-        "   the skill's rules (ATS >= 91%, <= 5 bullets/company, <= 2 lines/bullet,\n"
-        "   experience on page 1), and verify the score.\n"
-        "7. Call Enhancv `download_resume` to save the PDF to the system; report\n"
-        "   the download path/link so the desktop agent can apply with it.\n"
-        "8. Show the draft and any GAPS to the user and WAIT for approval before\n"
-        "   finalizing or applying."
+        f"=== SUMMARY (grounded) ===\n{summary_txt}\n\n"
+        f"=== SKILLS (grounded) ===\n{skills_txt}\n\n"
+        f"=== RELEVANT EXPERIENCE (grounded, JD-ranked, by role) ===\n{experience_txt}\n\n"
+        "HOW TO USE THIS:\n"
+        "- Compose the resume's Summary, Skills and Experience from the three\n"
+        "  sections above, tailoring wording to the JD but using ONLY these facts.\n"
+        "- Keep every number, tool, employer, date and scope; never add a claim\n"
+        "  that is not present above.\n"
+        "- List any JD requirement not supported above as a GAP; ask the user\n"
+        "  before adding anything new.\n"
+        f"- Set the resume's header title to match the target role: {job_title!r}.\n"
         f"{_index_warning()}"
     )
 

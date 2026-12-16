@@ -29,6 +29,10 @@ PROFILE_DIR: Path = _env_path("RESUME_CRAFTER_PROFILE_DIR", _PROJECT_ROOT / "pro
 # Where the persistent vector index lives on disk.
 INDEX_DIR: Path = _env_path("RESUME_CRAFTER_INDEX_DIR", _PROJECT_ROOT / ".index")
 
+# Append-only log of everything the pipeline ingests, so the vector DB can be
+# rebuilt (e.g. after switching embedding models). Pipeline-managed, not hand-edited.
+FEED_PATH: Path = _env_path("RESUME_CRAFTER_FEED_PATH", _PROJECT_ROOT / "data" / "feed.jsonl")
+
 # Which embedding backend to use: "local" (default, on-device), "voyage", "openai".
 EMBEDDER: str = os.environ.get("RESUME_CRAFTER_EMBEDDER", "local")
 

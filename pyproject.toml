@@ -18,6 +18,7 @@ dev = ["pytest>=8.0.0"]
 [project.scripts]
 resume-crafter = "resume_crafter.server:main"
 resume-crafter-ingest = "resume_crafter.ingest:main"
+resume-crafter-add = "resume_crafter.pipeline:main"
 
 [build-system]
 requires = ["hatchling"]

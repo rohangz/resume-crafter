@@ -19,6 +19,32 @@ from .chunking import Chunk
 from .embeddings import Embedder
 
 
+def infer_section(heading: str) -> str:
+    """Classify a chunk into a resume section from its heading, so build_resume
+    can return Summary / Skills / Experience separately for a JD."""
+    h = (heading or "").lower()
+    if "skill" in h:
+        return "skills"
+    if any(w in h for w in ("summary", "profile", "objective", "about")):
+        return "summary"
+    if "education" in h:
+        return "education"
+    if "project" in h:
+        return "projects"
+    if "contact" in h or "header" in h:
+        return "contact"
+    return "experience"
+
+
+def _meta(c: Chunk) -> dict:
+    return {
+        "source": c.source,
+        "heading": c.heading,
+        "raw": c.raw,
+        "section": infer_section(c.heading),
+    }
+
+
 class VectorStore:
     def __init__(self, index_dir: Path, collection: str, embedder: Embedder) -> None:
         import chromadb
@@ -84,9 +110,7 @@ class VectorStore:
                 ids=[c.id for c in unique],
                 embeddings=embeddings,
                 documents=[c.text for c in unique],
-                metadatas=[
-                    {"source": c.source, "heading": c.heading, "raw": c.raw} for c in unique
-                ],
+                metadatas=[_meta(c) for c in unique],
             )
             count = len(unique)
         else:
@@ -94,13 +118,34 @@ class VectorStore:
         self._write_manifest(count)
         return count
 
-    def search(self, query: str, k: int = 5) -> list[dict]:
+    def add(self, chunks: list[Chunk]) -> int:
+        """Incrementally upsert chunks into the collection (the pipeline path).
+
+        Uses upsert so re-feeding the same fact (same id) updates rather than
+        duplicates. Unlike rebuild(), this never drops existing data.
+        """
+        if not chunks:
+            return 0
+        seen: dict[str, Chunk] = {c.id: c for c in chunks}
+        unique = list(seen.values())
+        embeddings = self._embedder.embed([c.text for c in unique])
+        self._col.upsert(
+            ids=[c.id for c in unique],
+            embeddings=embeddings,
+            documents=[c.text for c in unique],
+            metadatas=[_meta(c) for c in unique],
+        )
+        self._write_manifest(self._col.count())
+        return len(unique)
+
+    def search(self, query: str, k: int = 5, where: dict | None = None) -> list[dict]:
         if self._col.count() == 0:
             return []
         vec = self._embedder.embed([query])[0]
         res = self._col.query(
             query_embeddings=[vec],
             n_results=min(k, self._col.count()),
+            where=where,
             include=["documents", "metadatas", "distances"],
         )
         out: list[dict] = []
@@ -118,6 +163,25 @@ class VectorStore:
                     "raw": meta.get("raw", doc),
                     # Chroma returns cosine distance; similarity = 1 - distance.
                     "score": round(1.0 - float(dist), 4),
+                }
+            )
+        return out
+
+    def get_by_section(self, section: str) -> list[dict]:
+        """Return every chunk in a section (e.g. all 'skills' or the 'summary').
+        Used to hand the calling model whole sections, not just JD-ranked hits."""
+        res = self._col.get(where={"section": section}, include=["documents", "metadatas"])
+        out = []
+        for cid, doc, meta in zip(
+            res.get("ids", []), res.get("documents", []), res.get("metadatas", [])
+        ):
+            out.append(
+                {
+                    "id": cid,
+                    "text": doc,
+                    "source": meta.get("source", ""),
+                    "heading": meta.get("heading", ""),
+                    "raw": meta.get("raw", doc),
                 }
             )
         return out

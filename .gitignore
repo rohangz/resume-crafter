@@ -1,0 +1,14 @@
+# Vector index (rebuild from profile/ with `resume-crafter-ingest`)
+.index/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# Local env
+.env

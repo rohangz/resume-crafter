@@ -20,10 +20,10 @@ instead of fabricating it.
 
 ```
 Claude Desktop / ChatGPT  ──MCP (stdio)──▶  resume-crafter server
-   writes the resume,                         • get_full_profile
-   runs the Enhancv skill,                    • search_experience(query)
-   downloads the PDF                          • match_jd(job_description)
-   — using ONLY what                          • build_resume(job_title, jd)
+   writes the resume,                         • build_resume(job_title, jd)
+   runs the Enhancv skill,                    • add_experience(text, source)
+   downloads the PDF                          • search_experience(query)
+   — using ONLY what                          • match_jd / get_full_profile
      the tools return                         • get_source(chunk_id)
                                                      │
                                        local vector index (Chroma)
@@ -38,9 +38,26 @@ your system. The server never writes prose, calls Enhancv, or creates files
 (an MCP server has no LLM and no access to your Enhancv session).
 
 `build_resume(job_title, job_description)` is the one-call entry point: hand it a
-JD + title and it returns your most relevant real experience (grouped by role)
-plus step-by-step instructions for the agent to build and download the resume,
-then apply with it. A desktop agent can loop this over many JDs.
+JD + title and it returns three grounded sections — **Summary**, **Skills**, and
+JD-ranked **Experience** (grouped by role) — so the calling model can assemble a
+tailored resume from real facts and flag anything missing as a GAP. A desktop
+agent can loop this over many JDs.
+
+## Feeding data in (the pipeline)
+
+You don't hand-edit storage — you feed data and it lands in the vector DB:
+
+- **`add_experience(text, source)`** (MCP tool) — paste experience / summary /
+  skills in chat; it's chunked, embedded, tagged to a section, and upserted into
+  the vector DB, queryable immediately.
+- **`resume-crafter-add [--source LABEL] [FILE]`** (CLI) — pipe a file or text
+  from the shell into the same pipeline (reads stdin if no file).
+
+Use markdown headings so each item is tagged to the right section:
+`# Professional summary`, `# Skills`, or `# Acme Corp — Senior Engineer (2020–2023)`
+for a role followed by bullets. Re-feeding the same line updates it (upsert), not
+duplicates. Every fed item is also appended to `data/feed.jsonl` so the vector DB
+can be rebuilt if you switch embedding models.
 
 Nothing about your career leaves your machine: embeddings run on-device by
 default (`sentence-transformers`). The embedder sits behind an interface
@@ -122,9 +139,10 @@ src/resume_crafter/
   config.py              paths + backend selection (env-overridable)
   embeddings.py          Embedder interface + Local/Voyage/OpenAI backends
   chunking.py            heading-aware chunking into retrievable facts
-  store.py               Chroma vector store + build/search/get
-  ingest.py              CLI: (re)build the index
-  server.py              MCP server + tools (incl. build_resume; the grounding contract)
+  store.py               Chroma vector store: rebuild / add (upsert) / search / by-section
+  pipeline.py            feed text -> chunk -> embed -> vector DB (+ feed.jsonl log)
+  ingest.py              CLI: (re)build the index from profile/
+  server.py              MCP server + tools (build_resume, add_experience, ...)
 ```
 
 ## Status

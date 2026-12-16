@@ -42,6 +42,8 @@ pip install -e .            # installs mcp, chromadb, sentence-transformers (pul
 ```
 
 1. Put your career facts in `profile/` (see `profile/example.md`; multiple files are fine).
+   Your own files in `profile/` are gitignored — only `example.md` is tracked — so this
+   stays a reusable connector and your personal data never gets committed or pushed.
 2. Build the index:
 
    ```bash

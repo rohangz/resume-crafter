@@ -1,6 +1,11 @@
 # Vector index (rebuild from profile/ with `resume-crafter-ingest`)
 .index/
 
+# Personal career data: never commit real profiles. Only the example is tracked,
+# so the connector stays reusable and no one's data ships with it.
+profile/*
+!profile/example.md
+
 # Python
 __pycache__/
 *.py[cod]

@@ -65,6 +65,23 @@ def _fmt_hits(hits: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def _fmt_grouped(hits: list[dict]) -> str:
+    """Group hits by their heading (role/section) so the agent sees each real
+    bullet under the role it belongs to."""
+    if not hits:
+        return "(no matching experience found)"
+    groups: dict[str, list[dict]] = {}
+    for h in hits:
+        groups.setdefault(h["heading"] or "(no section)", []).append(h)
+    out = []
+    for heading, items in groups.items():
+        out.append(f"### {heading}")
+        for h in items:
+            out.append(f"- (match {h['score']:.2f}, id={h['id']}) {h['raw']}")
+        out.append("")
+    return "\n".join(out).rstrip()
+
+
 @mcp.tool()
 def get_full_profile() -> str:
     """Return the user's COMPLETE career source material, unchunked.
@@ -117,6 +134,50 @@ def match_jd(job_description: str, k: int = 10) -> str:
         "(2) list any JD requirement not supported by these facts as a GAP, "
         "(3) present the draft and gaps to the user and WAIT for approval before "
         "finalizing or exporting."
+        f"{_index_warning()}"
+    )
+
+
+@mcp.tool()
+def build_resume(job_title: str, job_description: str, k: int = 12) -> str:
+    """Entry point for tailoring a resume to one job.
+
+    Give the target JOB TITLE and the full JOB DESCRIPTION. This returns the
+    user's most relevant REAL experience (grounded facts, grouped by role) plus
+    step-by-step instructions for YOU, the desktop agent, to turn it into a
+    tailored resume in Enhancv and download the PDF to the system.
+
+    This server only retrieves facts (it is a vector DB of the user's career).
+    It does NOT write prose, call Enhancv, or create files -- you do that, using
+    your Enhancv connection and the `enhancv-resume-tailoring` skill.
+    """
+    # Weight the title alongside the JD so a title-relevant bullet ranks well.
+    query = f"{job_title}\n\n{job_description}"
+    hits = _store().search(query, k=k)
+    facts = _fmt_grouped(hits)
+
+    return (
+        f"{_GROUNDING_RULE}\n\n"
+        f"TARGET ROLE: {job_title}\n\n"
+        f"RELEVANT REAL EXPERIENCE (the only facts you may use):\n{facts}\n\n"
+        "INSTRUCTIONS FOR YOU (the agent):\n"
+        "1. Load and follow the `enhancv-resume-tailoring` skill.\n"
+        "2. Header: if name, title, email, phone, location, or LinkedIn are\n"
+        "   missing, have the user fill `personal-details-template.md`. Set the\n"
+        f"   header title to match the target role: {job_title!r}.\n"
+        "3. Write experience bullets ONLY from the facts above -- rephrase for\n"
+        "   the JD but keep every number, tool, employer and scope. Never add a\n"
+        "   claim that is not in the facts.\n"
+        "4. Put real tools/technologies in the Skills section, most relevant first.\n"
+        "5. For any JD requirement NOT supported by the facts above, list it as a\n"
+        "   GAP and ask the user before adding anything -- do not invent it.\n"
+        "6. Build it in Enhancv (duplicate a base resume or create_resume), apply\n"
+        "   the skill's rules (ATS >= 91%, <= 5 bullets/company, <= 2 lines/bullet,\n"
+        "   experience on page 1), and verify the score.\n"
+        "7. Call Enhancv `download_resume` to save the PDF to the system; report\n"
+        "   the download path/link so the desktop agent can apply with it.\n"
+        "8. Show the draft and any GAPS to the user and WAIT for approval before\n"
+        "   finalizing or applying."
         f"{_index_warning()}"
     )
 

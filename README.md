@@ -20,14 +20,27 @@ instead of fabricating it.
 
 ```
 Claude Desktop / ChatGPT  ──MCP (stdio)──▶  resume-crafter server
-   writes the resume                          • get_full_profile
-   from ONLY what tools return                • search_experience(query)
-                                              • match_jd(job_description)
-                                              • get_source(chunk_id)
+   writes the resume,                         • get_full_profile
+   runs the Enhancv skill,                    • search_experience(query)
+   downloads the PDF                          • match_jd(job_description)
+   — using ONLY what                          • build_resume(job_title, jd)
+     the tools return                         • get_source(chunk_id)
                                                      │
                                        local vector index (Chroma)
                                        local embeddings (on-device)
 ```
+
+**Division of labor.** The server is a *vector database of your career* — it only
+retrieves grounded facts. The **desktop agent** does everything else: it writes
+the prose, runs the bundled `enhancv-resume-tailoring` skill against your own
+Enhancv connection, and calls Enhancv's `download_resume` to save the PDF to
+your system. The server never writes prose, calls Enhancv, or creates files
+(an MCP server has no LLM and no access to your Enhancv session).
+
+`build_resume(job_title, job_description)` is the one-call entry point: hand it a
+JD + title and it returns your most relevant real experience (grouped by role)
+plus step-by-step instructions for the agent to build and download the resume,
+then apply with it. A desktop agent can loop this over many JDs.
 
 Nothing about your career leaves your machine: embeddings run on-device by
 default (`sentence-transformers`). The embedder sits behind an interface
@@ -109,7 +122,7 @@ src/resume_crafter/
   chunking.py            heading-aware chunking into retrievable facts
   store.py               Chroma vector store + build/search/get
   ingest.py              CLI: (re)build the index
-  server.py              MCP server + tools (the grounding contract)
+  server.py              MCP server + tools (incl. build_resume; the grounding contract)
 ```
 
 ## Status

@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "A local MCP server that grounds any agent (Claude Desktop, ChatGPT) in your real career facts for resume tailoring. RAG over your own experience, nothing invented."
 requires-python = ">=3.10"
 dependencies = [
-    "mcp>=1.2.0",
+    "mcp>=2.0.0",
     "chromadb>=0.5.0",
     "sentence-transformers>=3.0.0",
 ]

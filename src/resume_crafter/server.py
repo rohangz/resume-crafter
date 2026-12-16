@@ -11,14 +11,14 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer  # mcp 2.x (formerly FastMCP)
 
 from . import config
 from .chunking import load_profile
 from .embeddings import get_embedder
 from .store import VectorStore
 
-mcp = FastMCP("resume-crafter")
+mcp = MCPServer("resume-crafter")
 
 # The rule the agent must follow, repeated in each tool result so it stays in
 # the model's immediate context at the moment it drafts.

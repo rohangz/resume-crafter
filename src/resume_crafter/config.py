@@ -8,6 +8,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+# Disable ChromaDB's anonymous telemetry. Besides the privacy win for a tool
+# holding career data, its background thread otherwise keeps the process alive
+# at exit. Set before chromadb is imported anywhere.
+os.environ.setdefault("ANONYMIZED_TELEMETRY", "False")
+
 # Project root = two levels up from this file (src/resume_crafter/config.py -> project).
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 

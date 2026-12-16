@@ -43,7 +43,12 @@ class LocalEmbedder:
 
         self._model_name = model_name
         self._model = SentenceTransformer(model_name)
-        self._dim = int(self._model.get_sentence_embedding_dimension())
+        # Method was renamed get_sentence_embedding_dimension -> get_embedding_dimension;
+        # support both so we work across sentence-transformers versions.
+        get_dim = getattr(
+            self._model, "get_embedding_dimension", None
+        ) or self._model.get_sentence_embedding_dimension
+        self._dim = int(get_dim())
 
     @property
     def dim(self) -> int:

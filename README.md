@@ -54,9 +54,10 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -e .            # installs mcp, chromadb, sentence-transformers (pulls torch; first install is large)
 ```
 
-1. Put your career facts in `profile/` (see `profile/example.md`; multiple files are fine).
-   Your own files in `profile/` are gitignored — only `example.md` is tracked — so this
-   stays a reusable connector and your personal data never gets committed or pushed.
+1. Put your career facts in `profile/` (see `examples/example-profile.md` for the format;
+   multiple files are fine). Everything in `profile/` is gitignored (only a `.gitkeep` is
+   tracked), so this stays a reusable connector and your personal data never gets committed
+   or pushed. The sample lives in `examples/` so it isn't indexed into your real data.
 2. Build the index:
 
    ```bash
@@ -115,7 +116,8 @@ after changing it (the server warns you if the index and model disagree).
 ## Project layout
 
 ```
-profile/                 your career facts (.md/.txt) — you edit these
+profile/                 your career facts (.md/.txt) — you edit these (gitignored)
+examples/                example-profile.md — the format sample (not indexed)
 src/resume_crafter/
   config.py              paths + backend selection (env-overridable)
   embeddings.py          Embedder interface + Local/Voyage/OpenAI backends
@@ -127,5 +129,6 @@ src/resume_crafter/
 
 ## Status
 
-Scaffold — not yet run/installed in this environment. After `pip install -e .`
-run `resume-crafter-ingest`, then `resume-crafter` to confirm it starts.
+Working and verified: `pip install -e .` → `resume-crafter-ingest` builds a local
+index, semantic queries return the right facts, and all five MCP tools register
+on `mcp` 2.x. Default embedder is on-device; no data leaves the machine.

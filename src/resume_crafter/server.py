@@ -94,7 +94,7 @@ def get_full_profile() -> str:
     if not raw_files:
         return (
             f"No profile files found in {config.PROFILE_DIR}. "
-            "Add your career facts there (see profile/example.md)."
+            "Add your career facts there (see examples/example-profile.md)."
         )
     parts = [_GROUNDING_RULE, ""]
     for name, text in raw_files.items():

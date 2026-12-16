@@ -4,7 +4,7 @@
 # Personal career data: never commit real profiles. Only the example is tracked,
 # so the connector stays reusable and no one's data ships with it.
 profile/*
-!profile/example.md
+!profile/.gitkeep
 
 # Python
 __pycache__/

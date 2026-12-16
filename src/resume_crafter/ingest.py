@@ -24,7 +24,7 @@ def run() -> int:
     if not raw_files:
         print(
             f"\nNo .md/.txt files found in {config.PROFILE_DIR}.\n"
-            "Add your career facts there (see profile/example.md) and re-run.",
+            "Add your career facts there (see examples/example-profile.md) and re-run.",
             file=sys.stderr,
         )
         return 1

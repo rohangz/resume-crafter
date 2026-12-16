@@ -23,6 +23,10 @@ Apply these rules every time you edit a resume in Enhancv, whether through the E
 
 ## Workflow
 
+0. Make sure the header details are set. If the resume header is missing any of
+   name, title, email, phone, current location, or LinkedIn, give the user
+   `personal-details-template.md` to fill in (website/portfolio is optional) and
+   use their values for the header. Never invent contact details.
 1. Read the resume (get_resume) and the linked saved job (list_saved_jobs -> get_saved_job) to get the JD.
 2. Read the Check & Tailor panel in the editor for the current score, missing ATS keywords, title advice, low-relevance bullets and repeated words.
 3. Edit:
